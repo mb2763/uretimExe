@@ -84,11 +84,15 @@ namespace My.Business.Manager {
                             return new ErrorDataResult<string>(rs01.Message);
                         }
                         if (rs01.Data != null) {
-                            var rsss = PartiLotDataOnceGirilmismi(itm.sth_stok_kod, itm.sth_parti_kodu, itm.sth_lot_no);
-                            if (rsss.IsError) {
-                                return new ErrorDataResult<string>(rsss.Message);
+                            /* Aynı parti birden fazla iş emrinde kullanılabilir. Parti kartı Mikro'da zaten varsa
+                               aktarım engellenmez ve mevcut kart ezilmez (ilk fişin belge no ve tarihleri korunur). */
+                            var rsVar = PartiLotVarMi(itm.sth_stok_kod, itm.sth_parti_kodu, itm.sth_lot_no);
+                            if (!rsVar.Success) {
+                                return new ErrorDataResult<string>(rsVar.Message);
                             }
-                            partiLot.Add(rs01.Data);
+                            if (!rsVar.Data) {
+                                partiLot.Add(rs01.Data);
+                            }
                         }
                     }
                 }
@@ -141,16 +145,17 @@ namespace My.Business.Manager {
                 trs.Dispose();
             }
         }
-        public IDataResult<string> PartiLotDataOnceGirilmismi(string stokkodu, string partiNo, int? lotno) {
-            string sqlParti = $@"  Select * FROM PARTILOT WHERE  pl_stokkodu='{stokkodu}' and pl_partikodu ='{partiNo}' and  pl_lotno = {lotno}   ; ";
-            var rs2 = _dbMikro.PartiLotlar.Query<MikroPartiLot>(sqlParti, null);
+        /// <summary>
+        /// Mikro PARTILOT tablosunda bu stok + parti + lot için kart var mı?
+        /// Sorgu hatasında Success=false döner; kartın var olması hata değildir.
+        /// </summary>
+        public IDataResult<bool> PartiLotVarMi(string stokkodu, string partiNo, int? lotno) {
+            string sqlParti = @"  SELECT COUNT(*) FROM PARTILOT WHERE pl_stokkodu=@stokkodu AND pl_partikodu=@partiNo AND pl_lotno=@lotno ; ";
+            var rs2 = _dbMikro.PartiLotlar.Query<int>(sqlParti, new { stokkodu, partiNo, lotno });
             if (!rs2.Success) {
-                return new ErrorDataResult<string>(rs2.Message);
+                return new ErrorDataResult<bool>(rs2.Message);
             }
-            if (rs2.Data.Count() > 0) {
-                return new ErrorDataResult<string>("Parti No Daha Önce Kayıt Edilmiş");
-            }
-            return new SuccessDataResult<string>("Ok");
+            return new SuccessDataResult<bool>(rs2.Data.FirstOrDefault() > 0);
         }
         public IDataResult<string> DeleteMikroAktarilanFisBySeriSira(string seri, string sira) {
             var con = _dbMikro.GenelServis.GetConnection();
@@ -167,10 +172,16 @@ namespace My.Business.Manager {
                     trs.Dispose();
                     return new ErrorDataResult<string>(rs2.Message);
                 }
-                string sqlPartiLot = $@"    DELETE FROM PARTILOT  WHERE pl_Guid IN (   
-                   Select pl.pl_Guid  FROM PARTILOT pl   
-                   LEFT OUTER JOIN STOK_HAREKETLERI sh ON  sh.sth_belge_no =pl.pl_aciklama  
-                   WHERE sth_evrakno_seri='{seri}' and sth_evrakno_sira='{sira}'  and pl.pl_ozelkod3= 'AKT') ;   ";
+                /* Parti kartı, silinen fiş dışında başka bir stok hareketinde (ör. aynı partiyi kullanan
+                   diğer iş emrinin fişi) kullanılıyorsa silinmez. */
+                string sqlPartiLot = $@"    DELETE FROM PARTILOT  WHERE pl_Guid IN (
+                   Select pl.pl_Guid  FROM PARTILOT pl
+                   LEFT OUTER JOIN STOK_HAREKETLERI sh ON  sh.sth_belge_no =pl.pl_aciklama
+                   WHERE sth_evrakno_seri='{seri}' and sth_evrakno_sira='{sira}'  and pl.pl_ozelkod3= 'AKT'
+                     AND NOT EXISTS (
+                         Select 1 FROM STOK_HAREKETLERI sh2
+                         WHERE sh2.sth_stok_kod = pl.pl_stokkodu AND sh2.sth_parti_kodu = pl.pl_partikodu AND sh2.sth_lot_no = pl.pl_lotno
+                           AND NOT (sh2.sth_evrakno_seri='{seri}' and sh2.sth_evrakno_sira='{sira}') ) ) ;   ";
 
                 var rsParLot = _dbMikro.StokHareketleri.Execute(sqlPartiLot, null, trs);
                 if (!rsParLot.Success) {

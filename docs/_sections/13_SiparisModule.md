@@ -69,7 +69,7 @@ Tum formlar harici `My.Kontrol` kutuphanesindeki base formlardan turer: liste fo
 ### Recete Uretim Kayit (`FrmSiparisReceteEd.cs`, `FrmSiparisReceteEd.Designer.cs`)
 **Ne ise yarar:** Dahili RECETE URETIM emri (Turu="Recete") kayit formu. `FrmSiparisEd` ile cok benzer ama: evrak no "Uretim" serisinden alinir, cari opsiyonel (buton ile Mikro cari listesinden secilir / temizlenir), gridde Beden duzenlenebilir ve kayit oncesi parti/lot/beden takip kurallari daha siki uygulanir (parti-lot daha once girilmis mi kontrolu dahil).
 **Once ne olmali (onkosul):** Receteler tanimli, Mikro stok/renk listeleri erisilebilir. Duzenleme icin `IdGuid`. Uretim baslamamis olmali (baslamissa salt-okunur).
-**Sonra ne olur:** `SiparisManager.SiparisKaydet` ile ayni `Siparis/SiparisHareket/SiparisHareketDetay` tablolarina Turu="Recete" olarak yazar. Kayit oncesi her hareket icin parti takibi (TakipTip 1/2), beden takibi (RbTakipTip=2 veya TakipTip=3) ve `MikroKayitManager.PartiLotDataOnceGirilmismi` ile parti-lot tekrar kontrolu yapilir; Lot bos/0 ise 1'e cekilir. Kayit sonrasi `ActionAktar` ile liste yenilenir.
+**Sonra ne olur:** `SiparisManager.SiparisKaydet` ile ayni `Siparis/SiparisHareket/SiparisHareketDetay` tablolarina Turu="Recete" olarak yazar. Kayit oncesi her hareket icin parti takibi (TakipTip 1/2), beden takibi (RbTakipTip=2 veya TakipTip=3) kontrolu yapilir; Lot bos/0 ise 1'e cekilir. Parti no'nun Mikro'da zaten kayitli olmasi engel degildir (ayni parti birden fazla is emrinde kullanilabilir). Kayit sonrasi `ActionAktar` ile liste yenilenir.
 **Butonlar & kisayollar:**
 - `BtnKaydet` ("Kaydet") — parti/beden/parti-lot kontrolleri sonrasi `Kaydet()`.
 - `BtnSil` ("Sil") — `SiparisSilKontrol` sonrasi `Sil()`.
@@ -86,7 +86,6 @@ Tum formlar harici `My.Kontrol` kutuphanesindeki base formlardan turer: liste fo
 **Cagirdigi katmanlar:**
 - Manager: `SiparisManager.GetSiparis/SiparisKaydet/SiparisSil/SiparisSilKontrol/SipariseBagliUretimVarmi` (FrmSiparisEd ile ayni).
 - Manager: `ReceteManager.GetReceteKayit` / `ReceteGrupManager.GetReceteKayit` — recete(grup) detaylari.
-- Manager: `MikroKayitManager.PartiLotDataOnceGirilmismi(stokKodu, parti, lot)` — parti-lot daha once kayitli mi.
 - Service: `IGenelService.GetEvrakNo("Uretim")` — uretim kodu.
 - Service: `ITempMikroStokService.SelectFirst(StokKodu)` — TakipTip/RbTakipTip okuma.
 - Service: `Ortak.DbMikro.Stoklar.GetViewListWhere/GetRenkListWhere`.

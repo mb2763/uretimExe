@@ -149,7 +149,7 @@ MikroModul, UretimV4 (CepPatronERP) masaustu uygulamasinin Mikro ERP (MikroDB_V1
 ### Mikro Uretim Kaydedilen Fişler (`FrmMikroUretimKaydedilenFisler.cs` / `.Designer.cs`)
 **Ne ise yarar:** Bir is emri (BelgeNo/SipId) icin Mikro'ya daha once aktarilmis stok hareketi fislerini listeler ve secilenleri Mikro'dan silmeyi saglar. Yanlis/tekrar aktarim sonrasi temizlik ve yeniden aktarim icin kullanilir.
 **Once ne olmali (onkosul):** FrmSiparisListesi'nden `BelgeNo` ve `SipId` set edilerek acilmis olmali; o is emrine ait Mikro fisleri var olmali.
-**Sonra ne olur:** `Sil` ile secili (`Sec=true`) fisler `MikroKayitManager.DeleteMikroAktarilanFisBySeriSira` ile Mikro `STOK_HAREKETLERI` (+ BEDEN_HAREKETLERI + PARTILOT) tablolarindan silinir. Tum fisler silindiyse (`fisKaldimi=false`) `SiparisManager.SiparisEntGuncelle(SipId,"","","","",0,0)` ile UretimV4'teki entegrasyon bayraklari (Ent=0, Kapandi=0) temizlenir; liste yeniden yuklenir.
+**Sonra ne olur:** `Sil` ile secili (`Sec=true`) fisler `MikroKayitManager.DeleteMikroAktarilanFisBySeriSira` ile Mikro `STOK_HAREKETLERI` (+ BEDEN_HAREKETLERI + PARTILOT) tablolarindan silinir; parti karti baska bir stok hareketinde (or. ayni partiyi kullanan diger is emrinin fisi) kullaniliyorsa PARTILOT'tan silinmez. Tum fisler silindiyse (`fisKaldimi=false`) `SiparisManager.SiparisEntGuncelle(SipId,"","","","",0,0)` ile UretimV4'teki entegrasyon bayraklari (Ent=0, Kapandi=0) temizlenir; liste yeniden yuklenir.
 **Butonlar & kisayollar:**
 - `Sil` (BtnSil) — secili fisleri Mikro'dan siler (onay sorar).
 - `Kapat` (BtnKapat) — formu kapatir (`BtnKapat_Click_1`).

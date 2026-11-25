@@ -24,7 +24,6 @@ namespace MyUI.SiparisModule {
     public partial class FrmSiparisReceteEd : MyFrmKayitFull {
         private readonly ITempMikroStokService _srvTmpStk = Ortak.DbPro.TempMikroStok;
         private readonly IGenelService _srvGenel = Ortak.DbPro.GenelServis;
-        private MikroKayitManager _mngMikroKayit;
         private SiparisManager _mng;
         private ReceteManager _mngRecete;
         private ReceteGrupManager _mngReceteGrup;
@@ -51,7 +50,6 @@ namespace MyUI.SiparisModule {
             _mng = new SiparisManager(Ortak.DbPro, Ortak.DbMikro);
             _mngRecete = new ReceteManager(Ortak.DbPro);
             _mngReceteGrup = new ReceteGrupManager(Ortak.DbPro);
-            _mngMikroKayit = new MikroKayitManager(Ortak.DbPro,Ortak.DbMikro);
             Bagla();
             StoklarBagla();
             if (!Ortak.LisansAktif) {
@@ -334,11 +332,7 @@ namespace MyUI.SiparisModule {
                 if (itm.Lot.IsNullOrEmpty()|| itm.Lot=="0") {
                     itm.Lot="1";
                 }
-                var rsss = _mngMikroKayit. PartiLotDataOnceGirilmismi(itm.StokKodu, itm.Parti,Convert.ToInt32( itm.Lot));
-                if (rsss.IsError) {
-                    MesajBilgi(itm.StokKodu + " " + itm.StokAdi + " Üründe parti no kayıtlı lütfen yeni parti no giriniz. ");
-                    return  ;
-                }
+                // Aynı parti no birden fazla iş emrinde kullanılabilir; Mikro'da kayıtlı olması engel değildir.
             }
             Kaydet();
         }

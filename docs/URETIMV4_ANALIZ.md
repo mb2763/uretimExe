@@ -1577,7 +1577,7 @@ MikroModul, UretimV4 (CepPatronERP) masaustu uygulamasinin Mikro ERP (MikroDB_V1
 ### Mikro Uretim Kaydedilen Fişler (`FrmMikroUretimKaydedilenFisler.cs` / `.Designer.cs`)
 **Ne ise yarar:** Bir is emri (BelgeNo/SipId) icin Mikro'ya daha once aktarilmis stok hareketi fislerini listeler ve secilenleri Mikro'dan silmeyi saglar. Yanlis/tekrar aktarim sonrasi temizlik ve yeniden aktarim icin kullanilir.
 **Once ne olmali (onkosul):** FrmSiparisListesi'nden `BelgeNo` ve `SipId` set edilerek acilmis olmali; o is emrine ait Mikro fisleri var olmali.
-**Sonra ne olur:** `Sil` ile secili (`Sec=true`) fisler `MikroKayitManager.DeleteMikroAktarilanFisBySeriSira` ile Mikro `STOK_HAREKETLERI` (+ BEDEN_HAREKETLERI + PARTILOT) tablolarindan silinir. Tum fisler silindiyse (`fisKaldimi=false`) `SiparisManager.SiparisEntGuncelle(SipId,"","","","",0,0)` ile UretimV4'teki entegrasyon bayraklari (Ent=0, Kapandi=0) temizlenir; liste yeniden yuklenir.
+**Sonra ne olur:** `Sil` ile secili (`Sec=true`) fisler `MikroKayitManager.DeleteMikroAktarilanFisBySeriSira` ile Mikro `STOK_HAREKETLERI` (+ BEDEN_HAREKETLERI + PARTILOT) tablolarindan silinir; parti karti baska bir stok hareketinde (or. ayni partiyi kullanan diger is emrinin fisi) kullaniliyorsa PARTILOT'tan silinmez. Tum fisler silindiyse (`fisKaldimi=false`) `SiparisManager.SiparisEntGuncelle(SipId,"","","","",0,0)` ile UretimV4'teki entegrasyon bayraklari (Ent=0, Kapandi=0) temizlenir; liste yeniden yuklenir.
 **Butonlar & kisayollar:**
 - `Sil` (BtnSil) — secili fisleri Mikro'dan siler (onay sorar).
 - `Kapat` (BtnKapat) — formu kapatir (`BtnKapat_Click_1`).
@@ -1658,7 +1658,7 @@ Tum formlar harici `My.Kontrol` kutuphanesindeki base formlardan turer: liste fo
 ### Recete Uretim Kayit (`FrmSiparisReceteEd.cs`, `FrmSiparisReceteEd.Designer.cs`)
 **Ne ise yarar:** Dahili RECETE URETIM emri (Turu="Recete") kayit formu. `FrmSiparisEd` ile cok benzer ama: evrak no "Uretim" serisinden alinir, cari opsiyonel (buton ile Mikro cari listesinden secilir / temizlenir), gridde Beden duzenlenebilir ve kayit oncesi parti/lot/beden takip kurallari daha siki uygulanir (parti-lot daha once girilmis mi kontrolu dahil).
 **Once ne olmali (onkosul):** Receteler tanimli, Mikro stok/renk listeleri erisilebilir. Duzenleme icin `IdGuid`. Uretim baslamamis olmali (baslamissa salt-okunur).
-**Sonra ne olur:** `SiparisManager.SiparisKaydet` ile ayni `Siparis/SiparisHareket/SiparisHareketDetay` tablolarina Turu="Recete" olarak yazar. Kayit oncesi her hareket icin parti takibi (TakipTip 1/2), beden takibi (RbTakipTip=2 veya TakipTip=3) ve `MikroKayitManager.PartiLotDataOnceGirilmismi` ile parti-lot tekrar kontrolu yapilir; Lot bos/0 ise 1'e cekilir. Kayit sonrasi `ActionAktar` ile liste yenilenir.
+**Sonra ne olur:** `SiparisManager.SiparisKaydet` ile ayni `Siparis/SiparisHareket/SiparisHareketDetay` tablolarina Turu="Recete" olarak yazar. Kayit oncesi her hareket icin parti takibi (TakipTip 1/2), beden takibi (RbTakipTip=2 veya TakipTip=3) kontrolu yapilir; Lot bos/0 ise 1'e cekilir. Parti no'nun Mikro'da zaten kayitli olmasi engel degildir (ayni parti birden fazla is emrinde kullanilabilir). Kayit sonrasi `ActionAktar` ile liste yenilenir.
 **Butonlar & kisayollar:**
 - `BtnKaydet` ("Kaydet") — parti/beden/parti-lot kontrolleri sonrasi `Kaydet()`.
 - `BtnSil` ("Sil") — `SiparisSilKontrol` sonrasi `Sil()`.
@@ -1675,7 +1675,6 @@ Tum formlar harici `My.Kontrol` kutuphanesindeki base formlardan turer: liste fo
 **Cagirdigi katmanlar:**
 - Manager: `SiparisManager.GetSiparis/SiparisKaydet/SiparisSil/SiparisSilKontrol/SipariseBagliUretimVarmi` (FrmSiparisEd ile ayni).
 - Manager: `ReceteManager.GetReceteKayit` / `ReceteGrupManager.GetReceteKayit` — recete(grup) detaylari.
-- Manager: `MikroKayitManager.PartiLotDataOnceGirilmismi(stokKodu, parti, lot)` — parti-lot daha once kayitli mi.
 - Service: `IGenelService.GetEvrakNo("Uretim")` — uretim kodu.
 - Service: `ITempMikroStokService.SelectFirst(StokKodu)` — TakipTip/RbTakipTip okuma.
 - Service: `Ortak.DbMikro.Stoklar.GetViewListWhere/GetRenkListWhere`.
@@ -2265,7 +2264,7 @@ HizliUretimModule, UretimV4 (CepPatronERP) masaustu uygulamasinda tek bir ekrand
 - `Miktar <= 0` ise kayit engellenir ("Lütfen Miktar Giriniz").
 - Cikis miktari hesabi: `gec_miktar = ReceteDetay.Miktar + (Miktar * FireYuzde/100)`, sonra `sth_miktar = gec_miktar * mamulMiktari`. (Fire yuzdesi recete detay birim miktarina uygulanir, sonra mamul miktariyla carpilir.)
 - Tum hareketlerde `sth_special2 = "HZL"` (hizli uretim isareti); `StokHareketKaydet` ayrica `sth_special3 = "AKT"` (aktarildi) damgasini ekler. Giris hareketi `sth_tip=0`, cikis hareketleri `sth_tip=1`.
-- PartiNo/Lot yalnizca mamul giris hareketine (`sth_parti_kodu`, `sth_lot_no`) yazilir; recete detay (cikis) hareketlerinde parti/lot bos birakilir. Parti/lot takipli stokta `StokHareketKaydet` lot no bos ise 1'e tamamlar ve mukerrer parti kontrolu yapar.
+- PartiNo/Lot yalnizca mamul giris hareketine (`sth_parti_kodu`, `sth_lot_no`) yazilir; recete detay (cikis) hareketlerinde parti/lot bos birakilir. Parti/lot takipli stokta `StokHareketKaydet` lot no bos ise 1'e tamamlar; parti karti Mikro'da zaten varsa (`PartiLotVarMi`) aktarimi engellemez ve mevcut karti degistirmez.
 - `_mikroStokService` ve `_mngMikroKayit` alanlari ile renk/beden bagla metotlari (RenkBagla/BedenBagla) tanimli ama tamamen yorum satirinda; ekranda renk/beden secimi suanda devre disi (renk/beden hareketi yine de stok kartinin takip tipine gore StokHareketKaydet icinde otomatik islenir — fakat bu ekrandan Renk/Beden degeri gonderilmedigi icin pratikte renk/beden hareketi olusmaz).
 - Belge no bos (`sth_belge_no = ""`) ve tarih alanlari `DateTime.Now` olarak set edilir; tutar/fiyat bilgisi gonderilmez (sth_tutar = Fiyat(0) * miktar = 0).
 ## Modul: Ana Kabuk, Login, Yetki ve DB Yonetimi
