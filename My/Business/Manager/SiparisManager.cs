@@ -138,6 +138,30 @@ namespace My.Business.Manager {
 
             return new SuccessResult();
         }
+        /// <summary>Mikro aktarımında verilen lot numaralarını iş emri hareketlerine geri yazar (kalite raporu ve takip için).</summary>
+        public IResult SiparisHareketLotGuncelle(List<SiparisHareket> hareketler) {
+            if (hareketler == null || hareketler.Count == 0) {
+                return new SuccessResult();
+            }
+            var con = _db.Siparis.GetConnection();
+            if (con.State != ConnectionState.Open) con.Open();
+            var trs = con.BeginTransaction();
+            try {
+                var prm = hareketler.Select(c => new { c.Id, c.Lot }).ToList();
+                var rs = _db.Siparis.Execute("UPDATE SiparisHareket SET Lot=@Lot WHERE Id=@Id ;", prm, trs);
+                if (!rs.Success) {
+                    trs.Dispose();
+                    return new ErrorResult(rs.Message);
+                }
+                trs.Commit();
+            } catch (Exception e) {
+                trs.Dispose();
+                return new ErrorResult(e.Message);
+            } finally {
+                trs.Dispose();
+            }
+            return new SuccessResult();
+        }
         public IResult SiparisIptalEntGuncelle(Guid? sipId, string seri, string sira ) {
             var con = _db.Siparis.GetConnection();
             if (con.State != ConnectionState.Open) con.Open();

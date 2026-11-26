@@ -6,6 +6,7 @@ using My.Entities.IstasyonTakipler;
 using My.Entities.Mikro;
 using My.Entities.Models;
 using My.Entities.Raporlar;
+using My.Entities.Siparisler;
 using My.Entities.StokDepoRaflar;
 using My.Entities.Templer;
 using My.Kontrol.Formlar;
@@ -216,7 +217,49 @@ namespace MyUI.MikroModul {
                     return;
                     }
                 }
+            if (!LotNumaralariniBelirle(TxtSiparisKodu.Text)) {
+                return;
+                }
             Kaydet(TxtSiparisKodu.Text, Ortak.MikroEntAyarlar.Where(c => c.Modul == "MikroEntegre").ToList());
+            }
+        private List<SiparisHareket> _lotDegisenler = new List<SiparisHareket>();
+        /// <summary>
+        /// Partili ürün satırlarına lot verir: parti başka bir iş emrinde kullanılmışsa bir sonraki lot (1, 2, 3 ...).
+        /// Verilen lot ürün girişine, ürün fire çıkışına ve depo rafına aynen gider; aktarım başarılıysa iş emrine geri yazılır.
+        /// </summary>
+        private bool LotNumaralariniBelirle(string belgeNo) {
+            _lotDegisenler = new List<SiparisHareket>();
+            var verilen = new Dictionary<string, int>(); // stok|parti|istenenLot -> verilen lot
+            foreach (var itm in _mdl.Hareketler) {
+                if (string.IsNullOrEmpty(itm.Parti)) {
+                    continue;
+                    }
+                int istenen = itm.Lot.ToInt32();
+                if (istenen <= 0) istenen = 1;
+                string onEk = itm.StokKodu + "|" + itm.Parti + "|";
+                if (!verilen.TryGetValue(onEk + istenen, out int lot)) {
+                    var rs = _mngMikroKayit.GetPartiIcinLotNo(itm.StokKodu, itm.Parti, istenen, belgeNo);
+                    if (!rs.Success) {
+                        MesajHata(rs.Message);
+                        return false;
+                        }
+                    lot = rs.Data;
+                    // aynı iş emrinde aynı partinin farklı bir lotu için verilmiş numara tekrar verilmesin
+                    var ayniPartiVerilen = verilen.Where(c => c.Key.StartsWith(onEk)).Select(c => c.Value).ToList();
+                    if (ayniPartiVerilen.Contains(lot)) {
+                        lot = ayniPartiVerilen.Max() + 1;
+                        }
+                    verilen[onEk + istenen] = lot;
+                    }
+                if (itm.Lot != lot.ToString()) {
+                    itm.Lot = lot.ToString();
+                    _lotDegisenler.Add(itm);
+                    }
+                }
+            if (_lotDegisenler.Count > 0) {
+                myGrid1.RefreshDataSource();
+                }
+            return true;
             }
         private void Kaydet(string belgeNo, List<Ayar> MikroEntAyarlar) {
             bool stdMaliyet = false;
@@ -722,6 +765,10 @@ namespace MyUI.MikroModul {
                 if (!son.Success) {
                     MesajHata(son.Message);
                     return;
+                    }
+                var rsLot = _mngSip.SiparisHareketLotGuncelle(_lotDegisenler);
+                if (!rsLot.Success) {
+                    MesajHata("Mikro'ya kaydedildi ancak iş emrindeki lot numarası güncellenemedi: " + rsLot.Message);
                     }
                 MesajBilgi("KayıtEdildi");
                 BtnKaydet.Enabled = false;

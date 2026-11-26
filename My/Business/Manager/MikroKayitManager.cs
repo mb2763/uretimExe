@@ -157,6 +157,32 @@ namespace My.Business.Manager {
             }
             return new SuccessDataResult<bool>(rs2.Data.FirstOrDefault() > 0);
         }
+        /// <summary>
+        /// İş emri ürün girişinde kullanılacak lot no. İstenen lot, bu stok + parti için başka bir evrakta
+        /// (STOK_HAREKETLERI veya PARTILOT) kullanılmıyorsa aynen döner; kullanılıyorsa partinin en büyük
+        /// lot numarasının bir fazlası döner (aynı partiden her yeni iş emri bir sonraki lotu alır).
+        /// haricBelgeNo: aynı iş emrinin kendi önceki aktarımı "kullanılmış" sayılmaz (yeniden aktarımda lot değişmez).
+        /// </summary>
+        public IDataResult<int> GetPartiIcinLotNo(string stokKodu, string partiKodu, int istenenLot, string haricBelgeNo) {
+            try {
+                if (istenenLot <= 0) istenenLot = 1;
+                string sql = @"  SELECT CASE WHEN SUM(CASE WHEN X.Lot = @istenenLot THEN 1 ELSE 0 END) > 0 THEN MAX(X.Lot) + 1 ELSE @istenenLot END
+  FROM ( SELECT ISNULL(sth_lot_no,0) AS Lot FROM STOK_HAREKETLERI
+          WHERE sth_stok_kod=@stokKodu AND sth_parti_kodu=@partiKodu
+            AND (@haricBelgeNo = '' OR ISNULL(sth_belge_no,'') <> @haricBelgeNo)
+         UNION ALL
+         SELECT ISNULL(pl_lotno,0) FROM PARTILOT
+          WHERE pl_stokkodu=@stokKodu AND pl_partikodu=@partiKodu
+            AND (@haricBelgeNo = '' OR ISNULL(pl_aciklama,'') <> @haricBelgeNo) ) X ; ";
+                var rs = _dbMikro.StokHareketleri.Query<int>(sql, new { stokKodu, partiKodu, istenenLot, haricBelgeNo = haricBelgeNo ?? "" });
+                if (!rs.Success) {
+                    return new ErrorDataResult<int>(rs.Message);
+                }
+                return new SuccessDataResult<int>(rs.Data.FirstOrDefault());
+            } catch (Exception e) {
+                return new ErrorDataResult<int>(e.Message);
+            }
+        }
         public IDataResult<string> DeleteMikroAktarilanFisBySeriSira(string seri, string sira) {
             var con = _dbMikro.GenelServis.GetConnection();
             if (con.State != ConnectionState.Open) con.Open();
